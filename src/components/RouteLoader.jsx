@@ -36,7 +36,7 @@ export default function RouteLoader({ active }) {
 
         <div className="relative mt-5 flex items-center justify-between gap-3">
           <p className="text-xs uppercase tracking-[0.16em] text-slate-400">
-            Fixed intro loader
+            Preparing the catalog
           </p>
           <p className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-semibold text-lime-200">
             2 seconds

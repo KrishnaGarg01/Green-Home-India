@@ -15,13 +15,11 @@ const CONFIG = {
   OWNER_WHATSAPP: "whatsapp:+91XXXXXXXXXX",      // Owner's WhatsApp number with country code
 };
 
-// ---- CORS HEADERS ----
-function setCorsHeaders(output) {
-  return output
-    .setMimeType(ContentService.MimeType.JSON)
-    .setHeader("Access-Control-Allow-Origin", "*")
-    .setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-    .setHeader("Access-Control-Allow-Headers", "Content-Type");
+// ContentService does not support custom response headers. Requests from the
+// storefront are deliberately kept "simple" (no custom request headers).
+function jsonResponse(payload) {
+  return ContentService.createTextOutput(JSON.stringify(payload))
+    .setMimeType(ContentService.MimeType.JSON);
 }
 
 // ---- MAIN ENTRY POINTS ----
@@ -30,33 +28,17 @@ function doGet(e) {
     const action = e.parameter.action || "products";
     
     if (action === "products") {
-      return setCorsHeaders(
-        ContentService.createTextOutput(
-          JSON.stringify(getProducts())
-        )
-      );
+      return jsonResponse(getProducts());
     }
     
     if (action === "product") {
       const id = e.parameter.id;
-      return setCorsHeaders(
-        ContentService.createTextOutput(
-          JSON.stringify(getProductById(id))
-        )
-      );
+      return jsonResponse(getProductById(id));
     }
     
-    return setCorsHeaders(
-      ContentService.createTextOutput(
-        JSON.stringify({ error: "Unknown action" })
-      )
-    );
+    return jsonResponse({ success: false, error: "Unknown action" });
   } catch (err) {
-    return setCorsHeaders(
-      ContentService.createTextOutput(
-        JSON.stringify({ error: err.message })
-      )
-    );
+    return jsonResponse({ success: false, error: err.message });
   }
 }
 
@@ -64,9 +46,7 @@ function doPost(e) {
   try {
     // Handle preflight
     if (!e.postData) {
-      return setCorsHeaders(
-        ContentService.createTextOutput(JSON.stringify({ ok: true }))
-      );
+      return jsonResponse({ success: true });
     }
     
     const body = JSON.parse(e.postData.contents);
@@ -74,31 +54,15 @@ function doPost(e) {
     
     if (action === "order") {
       const result = placeOrder(body);
-      return setCorsHeaders(
-        ContentService.createTextOutput(JSON.stringify(result))
-      );
+      return jsonResponse(result);
     }
     
-    return setCorsHeaders(
-      ContentService.createTextOutput(
-        JSON.stringify({ error: "Unknown action" })
-      )
-    );
+    return jsonResponse({ success: false, error: "Unknown action" });
   } catch (err) {
-    return setCorsHeaders(
-      ContentService.createTextOutput(
-        JSON.stringify({ error: err.message })
-      )
-    );
+    return jsonResponse({ success: false, error: err.message });
   }
 }
 
-// Handle OPTIONS preflight
-function doOptions(e) {
-  return setCorsHeaders(
-    ContentService.createTextOutput("")
-  );
-}
 
 function normalizeProductStatus(stock, status) {
   const stockNumber = Number(stock);
@@ -187,7 +151,7 @@ function getProductById(id) {
 
 // ---- PLACE ORDER ----
 function placeOrder(body) {
-  const { customer, items, subtotal, delivery, total } = body;
+  const { customer, items } = body;
   
   // Validate required fields
   if (!customer || !customer.name || !customer.phone || !customer.address) {
@@ -197,68 +161,91 @@ function placeOrder(body) {
     return { success: false, error: "Cart is empty" };
   }
   
-  // Generate order ID
-  const orderId = "GHI-" + new Date().getTime();
-  
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const productsSheet = ss.getSheetByName(CONFIG.PRODUCTS_SHEET);
-  const ordersSheet = ss.getSheetByName(CONFIG.ORDERS_SHEET);
-  
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+
+  try {
+    // Generate the order from server-side product data. Never trust prices or
+    // totals supplied by the browser.
+    const orderId = "GHI-" + new Date().getTime();
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const productsSheet = ss.getSheetByName(CONFIG.PRODUCTS_SHEET);
+    const ordersSheet = ss.getSheetByName(CONFIG.ORDERS_SHEET);
+
+    if (!productsSheet || !ordersSheet) {
+      throw new Error("Products or Orders sheet not found");
+    }
   // ---- Update stock for each item ----
-  const productData = productsSheet.getDataRange().getValues();
-  const headers = productData[0];
-  const idCol = headers.indexOf("ID");
-  const stockCol = headers.indexOf("Stock");
-  const statusCol = headers.indexOf("Status");
-  
-  const stockErrors = [];
-  
-  for (const item of items) {
-    let found = false;
-    for (let r = 1; r < productData.length; r++) {
-      if (String(productData[r][idCol]) === String(item.id)) {
-        found = true;
-        const currentStock = Number(productData[r][stockCol]);
-        if (currentStock < item.qty) {
-          stockErrors.push(`${item.name}: only ${currentStock} in stock`);
+    const productData = productsSheet.getDataRange().getValues();
+    const headers = productData[0];
+    const idCol = headers.indexOf("ID");
+    const stockCol = headers.indexOf("Stock");
+    const statusCol = headers.indexOf("Status");
+    const priceCol = headers.indexOf("Price");
+
+    if (idCol === -1 || stockCol === -1 || priceCol === -1) {
+      throw new Error("Products sheet is missing ID, Stock, or Price columns");
+    }
+
+    const stockErrors = [];
+    const verifiedItems = [];
+
+    for (const item of items) {
+      let found = false;
+      const qty = Number(item.qty);
+      if (!Number.isInteger(qty) || qty <= 0) {
+        stockErrors.push("Invalid item quantity");
+        continue;
+      }
+      for (let r = 1; r < productData.length; r++) {
+        if (String(productData[r][idCol]) === String(item.id)) {
+          found = true;
+          const currentStock = Number(productData[r][stockCol]);
+          if (currentStock < qty) {
+            stockErrors.push(`${productData[r][1]}: only ${currentStock} in stock`);
+          } else {
+            verifiedItems.push({
+              id: item.id,
+              name: String(productData[r][1]),
+              qty: qty,
+              price: Number(productData[r][priceCol]),
+              row: r,
+            });
+          }
+          break;
         }
-        break;
+      }
+      if (!found) {
+        stockErrors.push(`Product ${item.id} not found`);
       }
     }
-    if (!found) {
-      stockErrors.push(`Product ${item.id} not found`);
+
+    if (stockErrors.length > 0) {
+      return { success: false, error: stockErrors.join("; ") };
     }
-  }
-  
-  if (stockErrors.length > 0) {
-    return { success: false, error: stockErrors.join("; ") };
-  }
-  
   // Deduct stock
-  for (const item of items) {
-    for (let r = 1; r < productData.length; r++) {
-      if (String(productData[r][idCol]) === String(item.id)) {
-        const currentStock = Number(productData[r][stockCol]);
+    for (const item of verifiedItems) {
+        const currentStock = Number(productData[item.row][stockCol]);
         const newStock = currentStock - item.qty;
         // Row index is r+1 (1-based), col is stockCol+1 (1-based)
-        productsSheet.getRange(r + 1, stockCol + 1).setValue(newStock);
+        productsSheet.getRange(item.row + 1, stockCol + 1).setValue(newStock);
 
         if (statusCol !== -1) {
-          const normalized = normalizeProductStatus(newStock, productData[r][statusCol]);
-          productsSheet.getRange(r + 1, statusCol + 1).setValue(normalized.status);
+          const normalized = normalizeProductStatus(newStock, productData[item.row][statusCol]);
+          productsSheet.getRange(item.row + 1, statusCol + 1).setValue(normalized.status);
         }
-        break;
-      }
     }
-  }
   
   // ---- Save order to Orders sheet ----
-  const timestamp = new Date();
-  const itemsText = items
+    const subtotal = verifiedItems.reduce((sum, item) => sum + item.price * item.qty, 0);
+    const delivery = Math.max(0, Number(body.delivery) || 0);
+    const total = subtotal + delivery;
+    const timestamp = new Date();
+    const itemsText = verifiedItems
     .map(i => `${i.name} x${i.qty} @₹${i.price}`)
     .join(" | ");
   
-  ordersSheet.appendRow([
+    ordersSheet.appendRow([
     orderId,
     timestamp,
     customer.name,
@@ -269,21 +256,20 @@ function placeOrder(body) {
     delivery,
     total,
     "Pending"
-  ]);
+    ]);
   
   // ---- Send WhatsApp notification ----
-  try {
-    sendWhatsAppNotification(orderId, customer, items, total);
-  } catch (err) {
+    try {
+      sendWhatsAppNotification(orderId, customer, verifiedItems, total);
+    } catch (err) {
     // Don't fail the order if WhatsApp fails
-    Logger.log("WhatsApp error: " + err.message);
+      Logger.log("WhatsApp error: " + err.message);
+    }
+
+    return { success: true, orderId, message: "Order placed successfully!" };
+  } finally {
+    lock.releaseLock();
   }
-  
-  return {
-    success: true,
-    orderId,
-    message: "Order placed successfully!"
-  };
 }
 
 // ---- TWILIO WHATSAPP NOTIFICATION ----

@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Leaf, Mail, MapPin, MessageCircle, Phone } from "lucide-react";
+import { Leaf, Mail, MapPin, Phone } from "lucide-react";
 
 export default function Footer() {
   const categories = [
@@ -60,19 +60,19 @@ export default function Footer() {
             <ul className="space-y-3 text-sm text-slate-400">
               <li className="flex items-start gap-2.5">
                 <Phone className="mt-0.5 h-4 w-4 text-lime-300" />
-                <span>+91 XXXXX XXXXX</span>
+                <a href="tel:+919219730001" className="hover:text-brand-200">
+                  +91 9219730001
+                </a>
               </li>
               <li className="flex items-start gap-2.5">
-                <MessageCircle className="mt-0.5 h-4 w-4 text-lime-300" />
-                <span>WhatsApp available for quick support</span>
+                <Mail className="mt-0.5 h-4 w-4 text-lime-300" />
+                <a href="mailto:greenhomeindia@zohomail.in" className="hover:text-brand-200">
+                  greenhomeindia@zohomail.in
+                </a>
               </li>
               <li className="flex items-start gap-2.5">
                 <MapPin className="mt-0.5 h-4 w-4 text-lime-300" />
                 <span>Serving customers across India</span>
-              </li>
-              <li className="flex items-start gap-2.5">
-                <Mail className="mt-0.5 h-4 w-4 text-lime-300" />
-                <span>support@greenhomeindia.in</span>
               </li>
             </ul>
           </div>

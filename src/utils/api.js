@@ -68,11 +68,10 @@ export async function fetchProduct(id) {
 
 export async function placeOrder(orderData) {
   if (USE_LOCAL_DATA) {
-    console.log("Order (local mode):", orderData);
     return {
-      success: true,
-      orderId: "GHI-" + Date.now(),
-      message: "Order placed successfully! (Demo mode)",
+      success: false,
+      error:
+        "Ordering is not configured yet. Please contact the store to place your order.",
     };
   }
 

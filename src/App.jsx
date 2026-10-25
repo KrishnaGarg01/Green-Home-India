@@ -3,7 +3,6 @@ import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
 import { CartProvider } from "./context/CartContext.jsx";
 import Navbar from "./components/Navbar.jsx";
 import Footer from "./components/Footer.jsx";
-import RouteLoader from "./components/RouteLoader.jsx";
 import ScrollToTop from "./components/ScrollToTop.jsx";
 import Home from "./pages/Home.jsx";
 import ProductDetail from "./pages/ProductDetail.jsx";
@@ -15,15 +14,6 @@ function AppLayout() {
   const location = useLocation();
   const [displayLocation, setDisplayLocation] = useState(location);
   const [transitionStage, setTransitionStage] = useState("page-enter");
-  const [routeLoading, setRouteLoading] = useState(true);
-
-  useEffect(() => {
-    const loaderTimer = window.setTimeout(() => {
-      setRouteLoading(false);
-    }, 2000);
-
-    return () => window.clearTimeout(loaderTimer);
-  }, []);
 
   useEffect(() => {
     if (location.pathname === displayLocation.pathname) {
@@ -46,7 +36,6 @@ function AppLayout() {
   return (
     <>
       <ScrollToTop />
-      <RouteLoader active={routeLoading} />
       <div className="app-shell flex min-h-screen flex-col">
         <Navbar />
         <main className={`flex-1 ${transitionStage}`}>

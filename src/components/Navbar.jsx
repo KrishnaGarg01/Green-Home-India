@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { ShoppingCart, Leaf, Menu, X, Sparkles } from "lucide-react";
+import { ShoppingCart, Leaf, Menu, X, Sparkles, Phone, ShieldCheck } from "lucide-react";
 import { useCart } from "../context/CartContext.jsx";
 
 export default function Navbar() {
@@ -30,11 +30,23 @@ export default function Navbar() {
   ];
 
   return (
-    <header className="sticky top-0 z-50 border-b border-white/60 bg-[rgba(248,250,248,0.76)] backdrop-blur-xl">
+    <header className="sticky top-0 z-50 border-b border-white/60 bg-[rgba(248,250,248,0.86)] shadow-[0_10px_30px_-24px_rgba(15,23,42,0.55)] backdrop-blur-xl">
+      <div className="hidden border-b border-brand-900/10 bg-brand-950 text-brand-50 lg:block">
+        <div className="container-custom flex h-9 items-center justify-between text-xs">
+          <span className="inline-flex items-center gap-2 text-brand-100/90">
+            <ShieldCheck className="h-3.5 w-3.5 text-lime-300" />
+            Trusted CCTV, networking & electronics supplies
+          </span>
+          <a href="tel:+919219730001" className="inline-flex items-center gap-2 font-medium hover:text-lime-200">
+            <Phone className="h-3.5 w-3.5 text-lime-300" />
+            +91 9219730001
+          </a>
+        </div>
+      </div>
       <div className="container-custom">
         <div className="flex min-h-[72px] items-center justify-between gap-4">
           <Link to="/" className="flex min-w-0 items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-gradient-to-br from-brand-500 via-brand-700 to-brand-900 text-white shadow-lg shadow-brand-900/20">
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-400 via-brand-700 to-brand-950 text-white shadow-lg shadow-brand-900/25 ring-1 ring-white/20">
               <Leaf className="h-5 w-5" />
             </div>
             <div className="min-w-0">
@@ -43,7 +55,7 @@ export default function Navbar() {
               </span>
               <span className="flex items-center gap-1 text-xs text-slate-500">
                 <Sparkles className="h-3 w-3 text-lime-600" />
-                Smart gear for modern installs
+                Reliable hardware, better support
               </span>
             </div>
           </Link>

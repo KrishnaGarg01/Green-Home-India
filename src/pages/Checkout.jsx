@@ -3,14 +3,12 @@ import { Link, useNavigate } from "react-router-dom";
 import { useCart } from "../context/CartContext";
 import { placeOrder } from "../utils/api";
 import {
-  Truck,
   User,
   Phone,
   MapPin,
   ArrowLeft,
   Loader2,
   CheckCircle,
-  IndianRupee,
   ShoppingBag,
 } from "lucide-react";
 import toast from "react-hot-toast";
@@ -32,12 +30,10 @@ export default function Checkout() {
   const { cart, subtotal, clearCart, itemCount } = useCart();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
-  const [delivery, setDelivery] = useState("");
   const [form, setForm] = useState({ name: "", phone: "", address: "" });
   const [errors, setErrors] = useState({});
 
-  const deliveryNum = Number(delivery) || 0;
-  const total = subtotal + deliveryNum;
+  const total = subtotal;
 
   function set(field) {
     return (event) => {
@@ -68,8 +64,8 @@ export default function Checkout() {
 
     if (!addressTrim) {
       nextErrors.address = "Delivery address is required";
-    } else if (addressTrim.length < 15) {
-      nextErrors.address = "Please enter a complete address";
+    } else if (addressTrim.length < 5) {
+      nextErrors.address = "Please enter a valid delivery address";
     }
 
     setErrors(nextErrors);
@@ -106,7 +102,7 @@ export default function Checkout() {
           qty: item.qty,
         })),
         subtotal,
-        delivery: deliveryNum,
+        delivery: 0,
         total,
       });
 
@@ -247,35 +243,6 @@ export default function Checkout() {
             </div>
           </RevealOnScroll>
 
-          <RevealOnScroll delay={80} className="card p-6 sm:p-7">
-            <div className="mb-6 flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-brand-100 text-brand-800">
-                <Truck className="h-4 w-4" />
-              </div>
-              <div>
-                <h2 className="text-xl font-semibold text-slate-950">Delivery charge</h2>
-                <p className="text-sm text-slate-500">
-                  Add the agreed delivery amount or leave it at zero.
-                </p>
-              </div>
-            </div>
-
-            <Field label="Delivery Charge (₹)">
-              <div className="relative">
-                <IndianRupee className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input
-                  type="number"
-                  min="0"
-                  value={delivery}
-                  onChange={(event) => setDelivery(event.target.value)}
-                  className="input-field pl-10"
-                  placeholder="0"
-                  inputMode="numeric"
-                />
-              </div>
-            </Field>
-          </RevealOnScroll>
-
           <RevealOnScroll delay={140} className="rounded-lg border border-amber-200 bg-amber-50 p-5">
             <div className="flex items-start gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-amber-100 text-amber-700">
@@ -341,12 +308,6 @@ export default function Checkout() {
                 <span>Subtotal</span>
                 <span className="font-medium text-slate-900">
                   ₹{subtotal.toLocaleString("en-IN")}
-                </span>
-              </div>
-              <div className="flex items-center justify-between text-slate-600">
-                <span>Delivery</span>
-                <span className={deliveryNum === 0 ? "font-medium text-brand-700" : "font-medium text-slate-900"}>
-                  {deliveryNum === 0 ? "Free" : `₹${deliveryNum.toLocaleString("en-IN")}`}
                 </span>
               </div>
               <div className="flex items-center justify-between border-t border-slate-100 pt-4 text-base font-semibold text-slate-950">
