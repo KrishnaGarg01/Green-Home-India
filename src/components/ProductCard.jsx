@@ -28,13 +28,18 @@ export default function ProductCard({ product }) {
   }
 
   return (
-    <Link to={`/product/${product.id}`} className="product-card group" style={{ textDecoration: "none" }}>
+    <Link
+      to={`/product/${product.id}`}
+      className="group flex h-full flex-col overflow-hidden rounded-[22px] border border-slate-200/80 bg-white shadow-[0_18px_50px_-28px_rgba(15,23,42,0.38)] transition duration-300 hover:-translate-y-1.5 hover:border-brand-200 hover:shadow-[0_28px_70px_-30px_rgba(21,128,61,0.5)]"
+      style={{ textDecoration: "none" }}
+    >
       {/* Image zone */}
-      <div className="product-card-img" style={{ position: "relative" }}>
+      <div className="relative aspect-square overflow-hidden bg-[linear-gradient(145deg,#f7fcf7_0%,#e8f5e9_100%)]" style={{ position: "relative" }}>
         <img referrerPolicy="no-referrer"
           src={imgs[0]}
           alt={product.name}
           loading="lazy"
+          className="relative z-10 h-full w-full object-contain p-5 transition duration-500 group-hover:scale-110"
           onError={e => { e.target.src = "https://placehold.co/300x300/111e14/5e7d63?text=No+Image"; }}
         />
         {imgs[1] && (
@@ -48,20 +53,20 @@ export default function ProductCard({ product }) {
           />
         )}
         {imgs.length > 1 && (
-          <span style={{ position: "absolute", bottom: 8, right: 8, zIndex: 2, background: "rgba(8,15,10,0.75)", border: "1px solid var(--border-normal)", borderRadius: 99, padding: "2px 8px", fontSize: "0.65rem", fontWeight: 700, color: "var(--text-muted)" }}>
+          <span style={{ position: "absolute", bottom: 8, right: 8, zIndex: 20, background: "rgba(8,15,10,0.75)", border: "1px solid var(--border-normal)", borderRadius: 99, padding: "2px 8px", fontSize: "0.65rem", fontWeight: 700, color: "var(--text-muted)" }}>
             {imgs.length} photos
           </span>
         )}
 
         {/* Badges */}
-        <div style={{ position: "absolute", top: 10, left: 10, display: "flex", flexDirection: "column", gap: 5, zIndex: 2 }}>
+        <div style={{ position: "absolute", top: 10, left: 10, display: "flex", flexDirection: "column", gap: 5, zIndex: 20 }}>
           {isOOS && (
             <span className="badge-red" style={{ fontSize: "0.7rem" }}>Out of Stock</span>
           )}
           {!isOOS && discount >= 10 && (
             <span style={{
               display: "inline-flex", alignItems: "center", gap: 3,
-              background: "var(--accent-strong)", color: "#ecfdf5",
+              background: "#15803d", color: "#ffffff",
               borderRadius: 99, padding: "3px 9px",
               fontSize: "0.7rem", fontWeight: 700,
               boxShadow: "0 0 10px rgba(21,128,61,0.5)",
@@ -81,27 +86,22 @@ export default function ProductCard({ product }) {
       </div>
 
       {/* Content */}
-      <div style={{ padding: "14px 14px 12px", display: "flex", flexDirection: "column", flex: 1 }}>
-        <span style={{ fontSize: "0.68rem", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.09em", color: "var(--accent)", marginBottom: 5 }}>
+      <div className="flex flex-1 flex-col p-4">
+        <span className="mb-2 min-h-4 text-[0.68rem] font-semibold uppercase tracking-[0.09em] text-brand-700">
           {product.category}
         </span>
 
-        <h3 style={{
-          fontSize: "0.855rem", fontWeight: 600, lineHeight: 1.4,
-          color: "var(--text-primary)", marginBottom: "auto",
-          display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden",
-          transition: "color 0.2s",
-        }} className="group-hover:text-accent">
+        <h3 className="line-clamp-2 min-h-[2.8rem] text-sm font-semibold leading-5 text-slate-900 transition group-hover:text-brand-800">
           {product.name}
         </h3>
 
         {/* Price row */}
-        <div style={{ display: "flex", alignItems: "baseline", gap: 7, margin: "10px 0 12px" }}>
-          <span style={{ fontSize: "1.15rem", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.02em" }}>
+        <div className="mt-auto flex min-h-11 items-baseline gap-2 pt-3">
+          <span className="text-lg font-extrabold tracking-tight text-slate-950">
             ₹{Number(product.price || 0).toLocaleString("en-IN")}
           </span>
           {product.mrp > product.price && (
-            <span style={{ fontSize: "0.75rem", color: "var(--text-dim)", textDecoration: "line-through" }}>
+            <span className="text-xs text-slate-400 line-through">
               ₹{Number(product.mrp).toLocaleString("en-IN")}
             </span>
           )}
@@ -114,6 +114,7 @@ export default function ProductCard({ product }) {
           disabled={isOOS}
           style={{
             width: "100%",
+            minHeight: 40,
             padding: "8px 12px",
             borderRadius: 9,
             fontSize: "0.82rem",
@@ -124,18 +125,18 @@ export default function ProductCard({ product }) {
             transition: "all 0.2s",
             border: "1px solid",
             ...(isOOS ? {
-              background: "var(--bg-muted)",
-              borderColor: "var(--border-subtle)",
-              color: "var(--text-dim)",
+              background: "#f1f5f9",
+              borderColor: "#e2e8f0",
+              color: "#64748b",
             } : inCart ? {
-              background: "rgba(74,222,128,0.1)",
-              borderColor: "rgba(74,222,128,0.25)",
-              color: "var(--accent)",
+              background: "#f0fdf4",
+              borderColor: "#bbf7d0",
+              color: "#166534",
             } : {
-              background: "var(--accent-strong)",
-              borderColor: "rgba(74,222,128,0.3)",
-              color: "#ecfdf5",
-              boxShadow: "0 2px 10px rgba(21,128,61,0.35)",
+              background: "#15803d",
+              borderColor: "#166534",
+              color: "#ffffff",
+              boxShadow: "0 2px 10px rgba(21,128,61,0.25)",
             }),
           }}
         >
