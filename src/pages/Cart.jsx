@@ -1,104 +1,33 @@
 import { Link } from "react-router-dom";
 import { useCart } from "../context/CartContext";
-import {
-  Trash2,
-  Plus,
-  Minus,
-  ShoppingBag,
-  ArrowRight,
-  ShoppingCart,
-} from "lucide-react";
+import { Trash2, Plus, Minus, ShoppingCart, ArrowRight } from "lucide-react";
 import toast from "react-hot-toast";
-import RevealOnScroll from "../components/RevealOnScroll.jsx";
+
+const toastStyle = { background: "var(--bg-card)", color: "var(--text-primary)", border: "1px solid var(--border-normal)", borderRadius: "12px", fontFamily: "Outfit, sans-serif" };
 
 function CartItem({ item }) {
   const { removeItem, updateQty } = useCart();
-  const lineTotal = item.price * item.qty;
-
-  function handleRemove() {
-    removeItem(item.id);
-    toast.success(`${item.name} removed`);
-  }
-
   return (
-    <div className="card p-4 sm:p-5">
-      <div className="flex flex-col gap-4 sm:flex-row">
-        <Link
-          to={`/product/${item.id}`}
-          className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-lg border border-white/60 bg-[linear-gradient(180deg,#f5fbf3_0%,#edf6ec_100%)] p-2"
-        >
-          <img
-            src={item.image}
-            alt={item.name}
-            className="h-full w-full object-contain"
-            onError={(event) => {
-              event.target.src =
-                "https://placehold.co/96x96/f3f4f6/94a3b8?text=Img";
-            }}
-          />
+    <div style={{ background: "var(--bg-card)", border: "1px solid var(--border-subtle)", borderRadius: 14, padding: "16px", display: "flex", gap: 14, transition: "border-color 0.2s" }}>
+      <Link to={`/product/${item.id}`} style={{ width: 80, height: 80, background: "var(--bg-muted)", border: "1px solid var(--border-subtle)", borderRadius: 10, overflow: "hidden", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
+        <img referrerPolicy="no-referrer" src={item.image} alt={item.name} style={{ width: "100%", height: "100%", objectFit: "contain", padding: 6 }} onError={e => { e.target.src = "https://placehold.co/80x80/111e14/5e7d63?text=·"; }} />
+      </Link>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <Link to={`/product/${item.id}`} style={{ fontWeight: 600, fontSize: "0.9rem", color: "var(--text-primary)", textDecoration: "none", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", lineHeight: 1.4, marginBottom: 4 }}>
+          {item.name}
         </Link>
-
-        <div className="flex-1">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-            <div className="min-w-0">
-              <Link
-                to={`/product/${item.id}`}
-                className="text-base font-semibold leading-7 text-slate-900 hover:text-brand-800"
-              >
-                {item.name}
-              </Link>
-              <p className="mt-1 text-xs font-medium uppercase tracking-[0.12em] text-brand-700">
-                {item.category}
-              </p>
-              <p className="mt-3 text-sm text-slate-500">
-                Unit price ₹{Number(item.price).toLocaleString("en-IN")}
-              </p>
-            </div>
-
-            <button
-              type="button"
-              onClick={handleRemove}
-              className="inline-flex items-center gap-2 text-sm font-medium text-slate-400 hover:text-red-500"
-            >
-              <Trash2 className="h-4 w-4" />
-              Remove
-            </button>
+        <span style={{ fontSize: "0.68rem", color: "var(--accent)", textTransform: "uppercase", letterSpacing: "0.08em", fontWeight: 600 }}>{item.category}</span>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 10, flexWrap: "wrap", gap: 8 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, background: "var(--bg-muted)", border: "1px solid var(--border-subtle)", borderRadius: 10, padding: "4px 8px" }}>
+            <button className="qty-btn" style={{ width: 28, height: 28 }} onClick={() => updateQty(item.id, item.qty - 1)}><Minus size={12} /></button>
+            <span style={{ fontWeight: 700, fontSize: "0.95rem", color: "var(--text-primary)", width: 28, textAlign: "center" }}>{item.qty}</span>
+            <button className="qty-btn" style={{ width: 28, height: 28 }} onClick={() => { if (item.qty < item.stock) updateQty(item.id, item.qty + 1); else toast.error("Max stock", { style: toastStyle }); }}><Plus size={12} /></button>
           </div>
-
-          <div className="mt-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="inline-flex items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
-              <button
-                type="button"
-                onClick={() => updateQty(item.id, item.qty - 1)}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-white text-brand-800 shadow-sm hover:bg-brand-50"
-                aria-label="Decrease quantity"
-              >
-                <Minus className="h-4 w-4" />
-              </button>
-              <span className="w-8 text-center text-lg font-semibold text-slate-950">
-                {item.qty}
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  if (item.qty < item.stock) {
-                    updateQty(item.id, item.qty + 1);
-                    return;
-                  }
-
-                  toast.error("Max stock reached");
-                }}
-                disabled={item.qty >= item.stock}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-white text-brand-800 shadow-sm hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-40"
-                aria-label="Increase quantity"
-              >
-                <Plus className="h-4 w-4" />
-              </button>
-            </div>
-
-            <p className="text-xl font-semibold text-slate-950">
-              ₹{lineTotal.toLocaleString("en-IN")}
-            </p>
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <span style={{ fontWeight: 800, fontSize: "1rem", color: "var(--text-primary)" }}>₹{(item.price * item.qty).toLocaleString("en-IN")}</span>
+            <button onClick={() => { removeItem(item.id); toast.success("Removed", { style: toastStyle }); }} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--text-dim)", padding: 4, transition: "color 0.2s" }} onMouseOver={e => e.currentTarget.style.color = "#fca5a5"} onMouseOut={e => e.currentTarget.style.color = "var(--text-dim)"}>
+              <Trash2 size={15} />
+            </button>
           </div>
         </div>
       </div>
@@ -109,124 +38,72 @@ function CartItem({ item }) {
 export default function Cart() {
   const { cart, subtotal, itemCount, clearCart } = useCart();
 
-  if (cart.length === 0) {
-    return (
-      <div className="container-custom py-20 text-center">
-        <div className="mx-auto max-w-md">
-          <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-brand-100">
-            <ShoppingCart className="h-9 w-9 text-brand-700" />
-          </div>
-          <h1 className="mt-6 text-3xl font-semibold text-slate-950">
-            Your cart is waiting.
-          </h1>
-          <p className="mt-4 text-sm leading-7 text-slate-600">
-            Add products from the catalog and come back here when you are ready to
-            place an order.
-          </p>
-          <Link to="/" className="btn-primary mt-8">
-            <ShoppingBag className="h-4 w-4" />
-            Browse products
-          </Link>
-        </div>
+  if (cart.length === 0) return (
+    <div className="container-custom" style={{ padding: "80px 0", textAlign: "center" }}>
+      <div style={{ width: 72, height: 72, background: "var(--bg-muted)", border: "1px solid var(--border-subtle)", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 20px" }}>
+        <ShoppingCart size={32} style={{ color: "var(--text-dim)" }} />
       </div>
-    );
-  }
+      <h2 style={{ fontSize: "1.5rem", fontWeight: 800, marginBottom: 8 }}>Your cart is empty</h2>
+      <p style={{ color: "var(--text-muted)", fontSize: "0.9rem", marginBottom: 24 }}>Add products to get started</p>
+      <Link to="/" className="btn-primary">Browse Products</Link>
+    </div>
+  );
 
   return (
-    <div className="container-custom py-8 sm:py-10">
-      <RevealOnScroll className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div className="container-custom" style={{ paddingTop: 28, paddingBottom: 48 }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 24, flexWrap: "wrap", gap: 12 }}>
         <div>
-          <p className="text-sm font-semibold uppercase tracking-[0.12em] text-brand-700">
-            Your order
-          </p>
-          <h1 className="mt-2 text-3xl font-semibold text-slate-950 sm:text-4xl">
-            Cart summary
-          </h1>
-          <p className="mt-2 text-sm text-slate-600">
-            {itemCount} item{itemCount !== 1 && "s"} selected for checkout.
-          </p>
+          <span className="eyebrow">Your Order</span>
+          <h1 style={{ fontSize: "1.8rem", fontWeight: 800, marginTop: 4, letterSpacing: "-0.02em" }}>Cart</h1>
+        </div>
+        <button className="btn-ghost" onClick={() => { if (confirm("Clear cart?")) { clearCart(); toast.success("Cart cleared", { style: toastStyle }); } }} style={{ fontSize: "0.8rem" }}>
+          <Trash2 size={14} /> Clear all
+        </button>
+      </div>
+
+      <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: 20 }} className="lg:grid lg:grid-cols-[1.2fr_0.8fr]">
+        {/* Items */}
+        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          {cart.map(item => <CartItem key={item.id} item={item} />)}
+          <Link to="/" style={{ fontSize: "0.82rem", color: "var(--accent)", textDecoration: "none", marginTop: 4 }}>← Continue Shopping</Link>
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            if (confirm("Clear your entire cart?")) {
-              clearCart();
-              toast.success("Cart cleared");
-            }
-          }}
-          className="btn-secondary"
-        >
-          <Trash2 className="h-4 w-4" />
-          Clear cart
-        </button>
-      </RevealOnScroll>
+        {/* Summary */}
+        <div style={{ background: "var(--bg-card)", border: "1px solid var(--border-subtle)", borderRadius: 16, padding: 24, position: "sticky", top: 88, height: "fit-content" }}>
+          <h2 style={{ fontSize: "1.1rem", fontWeight: 700, marginBottom: 16 }}>Order Summary</h2>
 
-      <div className="grid gap-6 lg:grid-cols-[1.15fr_0.85fr]">
-        <div className="space-y-4">
-          {cart.map((item, index) => (
-            <RevealOnScroll key={item.id} delay={index * 70}>
-              <CartItem item={item} />
-            </RevealOnScroll>
-          ))}
+          <div style={{ maxHeight: 200, overflowY: "auto", marginBottom: 16, display: "flex", flexDirection: "column", gap: 8 }} className="scrollbar-hide">
+            {cart.map(item => (
+              <div key={item.id} style={{ display: "flex", justifyContent: "space-between", fontSize: "0.82rem", gap: 8 }}>
+                <span style={{ color: "var(--text-muted)", flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.name} ×{item.qty}</span>
+                <span style={{ color: "var(--text-primary)", fontWeight: 600, flexShrink: 0 }}>₹{(item.price * item.qty).toLocaleString("en-IN")}</span>
+              </div>
+            ))}
+          </div>
 
-          <Link
-            to="/"
-            className="inline-flex items-center gap-2 text-sm font-medium text-brand-800 hover:text-brand-900"
-          >
-            Continue shopping
+          <div style={{ borderTop: "1px solid var(--border-subtle)", paddingTop: 14, display: "flex", flexDirection: "column", gap: 8, marginBottom: 16 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.85rem", color: "var(--text-muted)" }}>
+              <span>Subtotal ({itemCount} items)</span>
+              <span style={{ color: "var(--text-primary)", fontWeight: 600 }}>₹{subtotal.toLocaleString("en-IN")}</span>
+            </div>
+            <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.85rem", color: "var(--text-muted)" }}>
+              <span>Delivery</span>
+              <span style={{ color: "var(--text-dim)" }}>At checkout</span>
+            </div>
+            <div style={{ display: "flex", justifyContent: "space-between", fontSize: "1.05rem", fontWeight: 800, borderTop: "1px solid var(--border-subtle)", paddingTop: 12, marginTop: 4 }}>
+              <span style={{ color: "var(--text-primary)" }}>Total</span>
+              <span style={{ color: "var(--accent)" }}>₹{subtotal.toLocaleString("en-IN")}+</span>
+            </div>
+          </div>
+
+          <div style={{ background: "rgba(251,191,36,0.07)", border: "1px solid rgba(251,191,36,0.15)", borderRadius: 10, padding: "10px 14px", marginBottom: 14, fontSize: "0.78rem", color: "#fcd34d", textAlign: "center" }}>
+            💵 Cash on Delivery — Pay when it arrives
+          </div>
+
+          <Link to="/checkout" className="btn-primary" style={{ width: "100%", padding: "13px", fontSize: "0.95rem", justifyContent: "center" }}>
+            Checkout <ArrowRight size={16} />
           </Link>
         </div>
-
-        <RevealOnScroll delay={120}>
-          <aside className="card p-6 lg:sticky lg:top-24">
-            <h2 className="text-xl font-semibold text-slate-950">Order summary</h2>
-            <p className="mt-1 text-sm text-slate-500">
-              Review your selected products before checkout.
-            </p>
-
-            <div className="mt-6 space-y-3 border-y border-slate-100 py-5">
-              {cart.map((item) => (
-                <div key={item.id} className="flex items-start justify-between gap-3 text-sm">
-                  <span className="flex-1 text-slate-600">
-                    {item.name} <span className="text-slate-400">x{item.qty}</span>
-                  </span>
-                  <span className="font-medium text-slate-900">
-                    ₹{(item.price * item.qty).toLocaleString("en-IN")}
-                  </span>
-                </div>
-              ))}
-            </div>
-
-            <div className="space-y-3 pt-5 text-sm">
-              <div className="flex items-center justify-between text-slate-600">
-                <span>Subtotal</span>
-                <span className="font-medium text-slate-900">
-                  ₹{subtotal.toLocaleString("en-IN")}
-                </span>
-              </div>
-              <div className="flex items-center justify-between text-slate-600">
-                <span>Delivery</span>
-                <span>Added at checkout</span>
-              </div>
-              <div className="flex items-center justify-between border-t border-slate-100 pt-4 text-base font-semibold text-slate-950">
-                <span>Total</span>
-                <span className="text-brand-800">
-                  ₹{subtotal.toLocaleString("en-IN")}+
-                </span>
-              </div>
-            </div>
-
-            <div className="mt-6 rounded-lg border border-lime-200 bg-lime-50 p-4 text-sm text-lime-800">
-              Cash on delivery is available for this order.
-            </div>
-
-            <Link to="/checkout" className="btn-primary mt-6 w-full">
-              Proceed to checkout
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-          </aside>
-        </RevealOnScroll>
       </div>
     </div>
   );

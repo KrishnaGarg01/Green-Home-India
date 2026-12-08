@@ -1,38 +1,24 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
-import {
-  ShoppingCart,
-  Minus,
-  Plus,
-  Truck,
-  Shield,
-  RefreshCcw,
-  Tag,
-  ArrowLeft,
-} from "lucide-react";
+import { Link, useParams, useNavigate } from "react-router-dom";
+import { ShoppingCart, Minus, Plus, ArrowLeft, Truck, Tag, Shield, RefreshCcw } from "lucide-react";
 import toast from "react-hot-toast";
 import { fetchProduct } from "../utils/api";
 import { useCart } from "../context/CartContext";
-import RevealOnScroll from "../components/RevealOnScroll.jsx";
-import { normalizeProduct } from "../utils/productState";
+import ImageGallery from "../components/ImageGallery";
+import { getImages } from "../utils/images";
+
+const toastStyle = { background: "var(--bg-card)", color: "var(--text-primary)", border: "1px solid var(--border-normal)", borderRadius: "12px", fontFamily: "Outfit, sans-serif" };
 
 function Skeleton() {
   return (
-    <div className="container-custom py-10">
-      <div className="skeleton mb-6 h-4 w-28 rounded-full" />
-      <div className="grid gap-8 lg:grid-cols-[1.05fr_0.95fr]">
-        <div className="skeleton aspect-square rounded-lg" />
-        <div className="space-y-4">
-          <div className="skeleton h-4 w-32 rounded-full" />
-          <div className="skeleton h-10 rounded" />
-          <div className="skeleton h-8 w-1/2 rounded" />
-          <div className="skeleton h-28 rounded-lg" />
-          <div className="skeleton h-12 rounded-lg" />
-          <div className="grid grid-cols-2 gap-3">
-            {[0, 1, 2, 3].map((item) => (
-              <div key={item} className="skeleton h-20 rounded-lg" />
-            ))}
-          </div>
+    <div className="container-custom" style={{ paddingTop: 32, paddingBottom: 48 }}>
+      <div className="skeleton" style={{ height: 16, width: 100, borderRadius: 8, marginBottom: 28 }} />
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 32 }}>
+        <div className="skeleton" style={{ aspectRatio: 1, borderRadius: 16 }} />
+        <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+          {[100, 260, 120, 200, 180, 160].map((w, i) => (
+            <div key={i} className="skeleton" style={{ height: i === 1 ? 48 : 20, width: `${w}px`, maxWidth: "100%", borderRadius: 8 }} />
+          ))}
         </div>
       </div>
     </div>
@@ -45,277 +31,145 @@ export default function ProductDetail() {
   const [product, setProduct] = useState(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
-  const { addItem, updateQty, getItemQty, isInCart } = useCart();
-
+  const { addItem, updateQty, getItemQty } = useCart();
   const qty = getItemQty(id);
 
   useEffect(() => {
-    setLoading(true);
-    setNotFound(false);
-
-    fetchProduct(id)
-      .then((response) => {
-        if (response.success && response.product) {
-          setProduct(response.product);
-        } else {
-          setNotFound(true);
-        }
-      })
-      .catch(() => {
-        setNotFound(true);
-      })
-      .finally(() => {
-        setLoading(false);
-      });
+    setLoading(true); setNotFound(false);
+    fetchProduct(id).then(r => {
+      if (r.success && r.product) setProduct(r.product); else setNotFound(true);
+    }).catch(() => setNotFound(true)).finally(() => setLoading(false));
   }, [id]);
 
   if (loading) return <Skeleton />;
 
-  if (notFound || !product) {
-    return (
-      <div className="container-custom py-20 text-center">
-        <div className="mx-auto max-w-md">
-          <p className="text-sm font-semibold uppercase tracking-[0.12em] text-brand-700">
-            Product unavailable
-          </p>
-          <h1 className="mt-3 text-3xl font-semibold text-slate-950">
-            We could not find that item.
-          </h1>
-          <p className="mt-4 text-sm leading-7 text-slate-600">
-            The product may have been removed or the link is no longer valid.
-          </p>
-          <Link to="/" className="btn-primary mt-8">
-            Back to catalog
-          </Link>
-        </div>
-      </div>
-    );
-  }
+  if (notFound || !product) return (
+    <div className="container-custom" style={{ paddingTop: 80, paddingBottom: 80, textAlign: "center" }}>
+      <p style={{ fontSize: "3rem", marginBottom: 16 }}>🔍</p>
+      <h2 style={{ fontSize: "1.5rem", marginBottom: 8, color: "var(--text-primary)" }}>Product not found</h2>
+      <p style={{ color: "var(--text-muted)", marginBottom: 24 }}>This item may have been removed.</p>
+      <Link to="/" className="btn-primary">Back to Catalog</Link>
+    </div>
+  );
 
-  const normalizedProduct = normalizeProduct(product);
-  const { stock, isOutOfStock } = normalizedProduct;
-  const inCart = isInCart(id);
-  const discount =
-    normalizedProduct.mrp && Number(normalizedProduct.mrp) > Number(normalizedProduct.price)
-      ? Math.round(
-          ((Number(normalizedProduct.mrp) - Number(normalizedProduct.price)) /
-            Number(normalizedProduct.mrp)) *
-            100
-        )
-      : 0;
-  const savings =
-    discount > 0 ? Number(normalizedProduct.mrp) - Number(normalizedProduct.price) : 0;
-
-  function handleAdd() {
-    if (isOutOfStock) return;
-
-    addItem(normalizedProduct);
-    toast.success(`${normalizedProduct.name} added to cart!`);
-  }
-
-  function handleIncrease() {
-    if (qty < stock) {
-      updateQty(id, qty + 1);
-      return;
-    }
-
-    toast.error("Max stock reached");
-  }
-
-  function handleDecrease() {
-    updateQty(id, qty - 1);
-  }
+  const stock = Number(product.stock) || 50;
+  const isOOS = stock <= 0 || String(product.status).toLowerCase() === "out of stock";
+  const discount = product.mrp && Number(product.mrp) > Number(product.price)
+    ? Math.round(((Number(product.mrp) - Number(product.price)) / Number(product.mrp)) * 100) : 0;
+  const savings = discount > 0 ? Number(product.mrp) - Number(product.price) : 0;
 
   const perks = [
-    {
-      icon: <Truck className="h-4 w-4" />,
-      title: "Pan India delivery",
-      sub: "Fast order follow-up after confirmation.",
-    },
-    {
-      icon: <Tag className="h-4 w-4" />,
-      title: "Cash on delivery",
-      sub: "Simple pay-on-arrival ordering.",
-    },
-    {
-      icon: <Shield className="h-4 w-4" />,
-      title: "Genuine stock",
-      sub: "Built for dependable installs.",
-    },
-    {
-      icon: <RefreshCcw className="h-4 w-4" />,
-      title: "Easy support",
-      sub: "Quick help if you need changes.",
-    },
+    { icon: <Truck size={15} />, t: "Pan India Delivery", s: "Fast shipping" },
+    { icon: <Tag size={15} />,   t: "Cash on Delivery",   s: "Pay on arrival" },
+    { icon: <Shield size={15} />, t: "Genuine Product",   s: "Quality assured" },
+    { icon: <RefreshCcw size={15} />, t: "Easy Support",  s: "Quick help" },
   ];
 
   return (
-    <div className="container-custom py-8 sm:py-10">
-      <Link
-        to="/"
-        className="inline-flex items-center gap-2 text-sm font-medium text-slate-500 hover:text-brand-800"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        Back to catalog
-      </Link>
+    <div className="container-custom" style={{ paddingTop: 28, paddingBottom: 56 }}>
+      {/* Breadcrumb */}
+      <nav style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 28, fontSize: "0.82rem", color: "var(--text-dim)" }}>
+        <Link to="/" style={{ color: "var(--text-dim)", textDecoration: "none", display: "flex", alignItems: "center", gap: 5 }}>
+          <ArrowLeft size={14} /> Catalog
+        </Link>
+        <span>/</span>
+        <span style={{ color: "var(--accent)", fontSize: "0.78rem" }}>{product.category}</span>
+      </nav>
 
-      <div className="mt-6 grid gap-8 lg:grid-cols-[1.05fr_0.95fr] lg:items-start">
-        <RevealOnScroll className="overflow-hidden rounded-lg border border-white/70 bg-[linear-gradient(180deg,#f5fbf3_0%,#eaf5ea_100%)] p-4 shadow-[0_24px_60px_-32px_rgba(21,128,61,0.38)] sm:p-6">
-          <div className="relative flex aspect-square items-center justify-center overflow-hidden rounded-lg border border-white/60 bg-white/70 p-6">
-            <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(187,247,208,0.72),transparent_48%)]" />
-            <img
-              src={normalizedProduct.image}
-              alt={normalizedProduct.name}
-              className="relative z-10 h-full w-full object-contain"
-              onError={(event) => {
-                event.target.src =
-                  "https://placehold.co/500x500/f3f4f6/94a3b8?text=No+Image";
-              }}
-            />
-            {discount > 0 && !isOutOfStock && (
-              <div className="absolute left-4 top-4 rounded-full bg-lime-300 px-3 py-1 text-xs font-semibold text-slate-950">
-                Save {discount}%
-              </div>
-            )}
-            {isOutOfStock && (
-              <div className="absolute left-4 top-4 rounded-full bg-red-500 px-3 py-1 text-xs font-semibold text-white">
-                Out of stock
-              </div>
-            )}
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 32, alignItems: "start" }} className="block md:grid">
+
+        {/* Image gallery */}
+        <ImageGallery images={getImages(product)} alt={product.name}>
+          {discount > 0 && !isOOS && (
+            <div style={{ position: "absolute", top: 14, left: 14, zIndex: 3, background: "var(--accent-strong)", color: "#ecfdf5", borderRadius: 99, padding: "4px 12px", fontSize: "0.78rem", fontWeight: 700, boxShadow: "0 0 12px rgba(21,128,61,0.5)" }}>
+              {discount}% OFF
+            </div>
+          )}
+          {isOOS && (
+            <div style={{ position: "absolute", top: 14, left: 14, zIndex: 3 }} className="badge-red">Out of Stock</div>
+          )}
+        </ImageGallery>
+
+        {/* Info */}
+        <div className="animate-fade-in" style={{ marginTop: 0 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12, flexWrap: "wrap" }}>
+            <span className="eyebrow">{product.category}</span>
+            {product.brand && <span style={{ fontSize: "0.72rem", color: "var(--text-dim)", background: "var(--bg-muted)", border: "1px solid var(--border-subtle)", borderRadius: 99, padding: "2px 10px" }}>{product.brand}</span>}
           </div>
-        </RevealOnScroll>
 
-        <RevealOnScroll delay={120}>
-          <div className="card p-6 sm:p-7">
-            <div className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-brand-700">
-              <span>{normalizedProduct.category}</span>
-              {normalizedProduct.brand && (
-                <span className="text-slate-400">{normalizedProduct.brand}</span>
-              )}
+          <h1 style={{ fontSize: "clamp(1.4rem, 3vw, 2rem)", fontWeight: 800, color: "var(--text-primary)", lineHeight: 1.15, marginBottom: 20 }}>
+            {product.name}
+          </h1>
+
+          {/* Price card */}
+          <div style={{ background: "var(--bg-muted)", border: "1px solid var(--border-subtle)", borderRadius: 14, padding: "16px 20px", marginBottom: 16 }}>
+            <div style={{ display: "flex", alignItems: "baseline", gap: 12, flexWrap: "wrap", marginBottom: savings > 0 ? 6 : 0 }}>
+              <span style={{ fontSize: "2.2rem", fontWeight: 900, color: "var(--text-primary)", letterSpacing: "-0.03em" }}>
+                ₹{Number(product.price || 0).toLocaleString("en-IN")}
+              </span>
+              {discount > 0 && <>
+                <span style={{ fontSize: "1.1rem", color: "var(--text-dim)", textDecoration: "line-through" }}>₹{Number(product.mrp).toLocaleString("en-IN")}</span>
+                <span style={{ background: "rgba(74,222,128,0.12)", color: "var(--accent)", border: "1px solid rgba(74,222,128,0.2)", borderRadius: 99, padding: "3px 10px", fontSize: "0.78rem", fontWeight: 700 }}>{discount}% off</span>
+              </>}
             </div>
+            {savings > 0 && <p style={{ fontSize: "0.82rem", color: "var(--accent)", fontWeight: 600 }}>You save ₹{savings.toLocaleString("en-IN")}</p>}
+          </div>
 
-            <h1 className="mt-4 text-balance text-3xl font-semibold leading-tight text-slate-950 sm:text-4xl">
-              {normalizedProduct.name}
-            </h1>
+          {/* Stock status */}
+          <div style={{ marginBottom: 16 }}>
+            {isOOS ? <span className="badge-red">Out of Stock</span>
+              : stock <= 10 ? <span className="badge-amber">⚡ Only {stock} left</span>
+              : <span className="badge-green">✓ In Stock ({stock} units)</span>}
+          </div>
 
-            <div className="mt-6 rounded-lg border border-brand-100 bg-brand-50 p-5">
-              <div className="flex flex-wrap items-end gap-3">
-                <span className="text-4xl font-semibold text-slate-950">
-                  ₹{Number(normalizedProduct.price || 0).toLocaleString("en-IN")}
-                </span>
-                {discount > 0 && (
-                  <>
-                    <span className="pb-1 text-lg text-slate-400 line-through">
-                      ₹{Number(normalizedProduct.mrp).toLocaleString("en-IN")}
-                    </span>
-                    <span className="rounded-full bg-lime-300 px-2.5 py-1 text-xs font-semibold text-slate-950">
-                      {discount}% off
-                    </span>
-                  </>
-                )}
-              </div>
-              {savings > 0 && (
-                <p className="mt-2 text-sm font-medium text-brand-800">
-                  You save ₹{savings.toLocaleString("en-IN")}
-                </p>
-              )}
-            </div>
+          {/* Description */}
+          {product.description && (
+            <p style={{ fontSize: "0.875rem", color: "var(--text-muted)", lineHeight: 1.75, marginBottom: 22, borderLeft: "2px solid var(--border-normal)", paddingLeft: 14 }}>
+              {product.description}
+            </p>
+          )}
 
-            <div className="mt-5">
-              {isOutOfStock ? (
-                <span className="badge-red px-3 py-1 text-sm">Currently unavailable</span>
-              ) : stock <= 10 ? (
-                <span className="badge bg-amber-100 px-3 py-1 text-sm text-amber-700">
-                  Only {stock} left
-                </span>
+          {/* Cart controls */}
+          {!isOOS && (
+            <div style={{ marginBottom: 22 }}>
+              {qty > 0 ? (
+                <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 10, background: "var(--bg-muted)", border: "1px solid var(--border-normal)", borderRadius: 12, padding: "6px 10px" }}>
+                    <button className="qty-btn" onClick={() => updateQty(id, qty - 1)}><Minus size={14} /></button>
+                    <span style={{ width: 36, textAlign: "center", fontWeight: 800, fontSize: "1.1rem", color: "var(--text-primary)" }}>{qty}</span>
+                    <button className="qty-btn" onClick={() => { if (qty < stock) updateQty(id, qty + 1); else toast.error("Max stock", { style: toastStyle }); }} disabled={qty >= stock}><Plus size={14} /></button>
+                  </div>
+                  <Link to="/cart" className="btn-primary" style={{ flex: 1, minWidth: 140, justifyContent: "center" }}>
+                    <ShoppingCart size={16} /> View Cart
+                  </Link>
+                </div>
               ) : (
-                <span className="badge-green px-3 py-1 text-sm">
-                  In stock ({stock} units)
-                </span>
+                <button className="btn-primary" style={{ width: "100%", padding: "14px", fontSize: "1rem" }} onClick={() => { addItem({ ...product, stock }); toast.success("Added to cart!", { style: toastStyle }); }}>
+                  <ShoppingCart size={18} /> Add to Cart
+                </button>
               )}
             </div>
+          )}
 
-            {normalizedProduct.description && (
-              <p className="mt-6 border-l-2 border-brand-200 pl-4 text-sm leading-7 text-slate-600">
-                {normalizedProduct.description}
-              </p>
-            )}
-
-            {!isOutOfStock && (
-              <div className="mt-8">
-                {qty > 0 ? (
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                    <div className="inline-flex items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
-                      <button
-                        type="button"
-                        onClick={handleDecrease}
-                        className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-white text-brand-800 shadow-sm hover:bg-brand-50"
-                        aria-label="Decrease quantity"
-                      >
-                        <Minus className="h-4 w-4" />
-                      </button>
-                      <span className="w-8 text-center text-xl font-semibold text-slate-950">
-                        {qty}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={handleIncrease}
-                        disabled={qty >= stock}
-                        className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-white text-brand-800 shadow-sm hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-40"
-                        aria-label="Increase quantity"
-                      >
-                        <Plus className="h-4 w-4" />
-                      </button>
-                    </div>
-
-                    <Link to="/cart" className="btn-primary sm:min-w-[180px]">
-                      <ShoppingCart className="h-4 w-4" />
-                      View cart
-                    </Link>
-                  </div>
-                ) : (
-                  <button type="button" onClick={handleAdd} className="btn-primary w-full">
-                    <ShoppingCart className="h-5 w-5" />
-                    Add to cart
-                  </button>
-                )}
-              </div>
-            )}
-
-            {isOutOfStock && (
-              <div className="mt-8 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-                This item is out of stock right now. Browse the catalog for similar
-                options or check back later.
-              </div>
-            )}
-
-            <div className="mt-8 grid gap-3 sm:grid-cols-2">
-              {perks.map((perk, index) => (
-                <RevealOnScroll
-                  key={perk.title}
-                  delay={index * 80}
-                  className="rounded-lg border border-slate-100 bg-slate-50 p-4"
-                >
-                  <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-lg bg-brand-100 text-brand-800">
-                    {perk.icon}
-                  </div>
-                  <p className="text-sm font-semibold text-slate-900">{perk.title}</p>
-                  <p className="mt-1 text-xs leading-6 text-slate-500">{perk.sub}</p>
-                </RevealOnScroll>
-              ))}
+          {isOOS && (
+            <div style={{ background: "rgba(239,68,68,0.06)", border: "1px solid rgba(239,68,68,0.2)", borderRadius: 12, padding: "12px 16px", marginBottom: 22, fontSize: "0.875rem", color: "#fca5a5" }}>
+              This item is currently out of stock. Check back soon.
             </div>
+          )}
 
-            {inCart && qty > 0 && (
-              <button
-                type="button"
-                onClick={() => navigate("/cart")}
-                className="btn-secondary mt-6 w-full"
-              >
-                Review cart and checkout
-              </button>
-            )}
+          {/* Perks */}
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+            {perks.map(p => (
+              <div key={p.t} style={{ background: "var(--bg-muted)", border: "1px solid var(--border-subtle)", borderRadius: 12, padding: "12px 14px", display: "flex", alignItems: "flex-start", gap: 10 }}>
+                <div style={{ width: 32, height: 32, background: "rgba(74,222,128,0.1)", border: "1px solid rgba(74,222,128,0.15)", borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", color: "var(--accent)", flexShrink: 0 }}>{p.icon}</div>
+                <div>
+                  <p style={{ fontSize: "0.8rem", fontWeight: 700, color: "var(--text-primary)", marginBottom: 2 }}>{p.t}</p>
+                  <p style={{ fontSize: "0.72rem", color: "var(--text-dim)" }}>{p.s}</p>
+                </div>
+              </div>
+            ))}
           </div>
-        </RevealOnScroll>
+        </div>
       </div>
     </div>
   );

@@ -1,115 +1,145 @@
 import { Link } from "react-router-dom";
-import { ShoppingCart, Eye, CheckCircle } from "lucide-react";
-import toast from "react-hot-toast";
+import { ShoppingCart, Check, Zap } from "lucide-react";
 import { useCart } from "../context/CartContext.jsx";
-import { normalizeProduct } from "../utils/productState";
+import toast from "react-hot-toast";
+import { getImages } from "../utils/images";
+
+function getStock(v) {
+  const n = Number(v);
+  return isNaN(n) ? 50 : n;
+}
 
 export default function ProductCard({ product }) {
   const { addItem, isInCart } = useCart();
-  const normalizedProduct = normalizeProduct(product);
-  const { stock, isOutOfStock } = normalizedProduct;
-  const inCart = isInCart(normalizedProduct.id);
+  const stock = getStock(product.stock);
+  const isOOS = stock <= 0 || String(product.status).toLowerCase() === "out of stock";
+  const inCart = isInCart(product.id);
+  const imgs = getImages(product);
+  const discount = product.mrp && product.price
+    ? Math.round(((product.mrp - product.price) / product.mrp) * 100) : 0;
 
-  const discount =
-    normalizedProduct.mrp && normalizedProduct.price
-      ? Math.round(
-          ((normalizedProduct.mrp - normalizedProduct.price) / normalizedProduct.mrp) * 100
-        )
-      : 0;
-
-  function handleAddToCart(event) {
-    event.preventDefault();
-    event.stopPropagation();
-
-    if (isOutOfStock) return;
-
-    addItem(normalizedProduct);
-    toast.success(`${normalizedProduct.name} added to cart!`);
+  function handleAdd(e) {
+    e.preventDefault(); e.stopPropagation();
+    if (isOOS) return;
+    addItem({ ...product, stock });
+    toast.success(`Added to cart!`, {
+      style: { background: "var(--bg-card)", color: "var(--text-primary)", border: "1px solid var(--border-normal)", borderRadius: "12px", fontFamily: "Outfit, sans-serif" }
+    });
   }
 
   return (
-    <Link
-      to={`/product/${normalizedProduct.id}`}
-      className="group flex h-full flex-col overflow-hidden rounded-[22px] border border-slate-200/80 bg-white shadow-[0_18px_50px_-28px_rgba(15,23,42,0.38)] transition duration-300 hover:-translate-y-1.5 hover:border-brand-200 hover:shadow-[0_28px_70px_-30px_rgba(21,128,61,0.5)]"
-    >
-      <div className="relative aspect-square overflow-hidden bg-[linear-gradient(145deg,#f7fcf7_0%,#e8f5e9_100%)]">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(187,247,208,0.55),transparent_44%)]" />
-        <img
-          src={normalizedProduct.image}
-          alt={normalizedProduct.name}
-          className="relative z-10 h-full w-full object-contain p-5 transition duration-500 group-hover:scale-110"
+    <Link to={`/product/${product.id}`} className="product-card group" style={{ textDecoration: "none" }}>
+      {/* Image zone */}
+      <div className="product-card-img" style={{ position: "relative" }}>
+        <img referrerPolicy="no-referrer"
+          src={imgs[0]}
+          alt={product.name}
           loading="lazy"
-          onError={(event) => {
-            event.target.src =
-              "https://placehold.co/300x300/f3f4f6/94a3b8?text=No+Image";
-          }}
+          onError={e => { e.target.src = "https://placehold.co/300x300/111e14/5e7d63?text=No+Image"; }}
         />
+        {imgs[1] && (
+          <img referrerPolicy="no-referrer"
+            src={imgs[1]}
+            alt=""
+            loading="lazy"
+            className="opacity-0 group-hover:opacity-100"
+            style={{ position: "absolute", inset: 0, background: "var(--bg-card)", transition: "opacity 0.35s" }}
+            onError={e => { e.target.style.display = "none"; }}
+          />
+        )}
+        {imgs.length > 1 && (
+          <span style={{ position: "absolute", bottom: 8, right: 8, zIndex: 2, background: "rgba(8,15,10,0.75)", border: "1px solid var(--border-normal)", borderRadius: 99, padding: "2px 8px", fontSize: "0.65rem", fontWeight: 700, color: "var(--text-muted)" }}>
+            {imgs.length} photos
+          </span>
+        )}
 
-        <div className="absolute left-3 top-3 z-20 flex flex-col gap-2">
-          {isOutOfStock && <span className="badge-red">Out of Stock</span>}
-          {!isOutOfStock && discount > 0 && (
-            <span className="badge bg-lime-300 text-slate-900">{discount}% OFF</span>
+        {/* Badges */}
+        <div style={{ position: "absolute", top: 10, left: 10, display: "flex", flexDirection: "column", gap: 5, zIndex: 2 }}>
+          {isOOS && (
+            <span className="badge-red" style={{ fontSize: "0.7rem" }}>Out of Stock</span>
           )}
-        </div>
-
-        <div className="absolute inset-x-3 bottom-3 z-20 flex translate-y-2 items-center justify-center opacity-0 transition duration-300 group-hover:translate-y-0 group-hover:opacity-100">
-          <span className="inline-flex items-center gap-2 rounded-full bg-slate-950/85 px-3 py-1.5 text-xs font-medium text-white shadow-lg">
-            <Eye className="h-3.5 w-3.5" />
-            Open details
-          </span>
-        </div>
-      </div>
-
-      <div className="flex flex-1 flex-col p-4.5">
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-brand-700">
-            {normalizedProduct.category}
-          </span>
-          <span className="text-[11px] text-slate-400">
-            {normalizedProduct.brand || "Green Home"}
-          </span>
-        </div>
-
-        <h3 className="min-h-[44px] text-sm font-semibold leading-6 text-slate-900 transition group-hover:text-brand-800">
-          {normalizedProduct.name}
-        </h3>
-
-        <div className="mt-4 flex items-end gap-2">
-          <span className="text-xl font-bold tracking-tight text-slate-950">
-            ₹{Number(normalizedProduct.price || 0).toLocaleString("en-IN")}
-          </span>
-          {normalizedProduct.mrp && normalizedProduct.mrp > normalizedProduct.price && (
-            <span className="pb-0.5 text-xs text-slate-400 line-through">
-              ₹{Number(normalizedProduct.mrp).toLocaleString("en-IN")}
+          {!isOOS && discount >= 10 && (
+            <span style={{
+              display: "inline-flex", alignItems: "center", gap: 3,
+              background: "var(--accent-strong)", color: "#ecfdf5",
+              borderRadius: 99, padding: "3px 9px",
+              fontSize: "0.7rem", fontWeight: 700,
+              boxShadow: "0 0 10px rgba(21,128,61,0.5)",
+            }}>
+              <Zap size={10} /> {discount}% off
             </span>
           )}
         </div>
 
+        {/* Hover overlay */}
+        <div style={{
+          position: "absolute", inset: 0,
+          background: "rgba(74,222,128,0.04)",
+          opacity: 0,
+          transition: "opacity 0.3s",
+        }} className="group-hover:opacity-100" />
+      </div>
+
+      {/* Content */}
+      <div style={{ padding: "14px 14px 12px", display: "flex", flexDirection: "column", flex: 1 }}>
+        <span style={{ fontSize: "0.68rem", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.09em", color: "var(--accent)", marginBottom: 5 }}>
+          {product.category}
+        </span>
+
+        <h3 style={{
+          fontSize: "0.855rem", fontWeight: 600, lineHeight: 1.4,
+          color: "var(--text-primary)", marginBottom: "auto",
+          display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden",
+          transition: "color 0.2s",
+        }} className="group-hover:text-accent">
+          {product.name}
+        </h3>
+
+        {/* Price row */}
+        <div style={{ display: "flex", alignItems: "baseline", gap: 7, margin: "10px 0 12px" }}>
+          <span style={{ fontSize: "1.15rem", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.02em" }}>
+            ₹{Number(product.price || 0).toLocaleString("en-IN")}
+          </span>
+          {product.mrp > product.price && (
+            <span style={{ fontSize: "0.75rem", color: "var(--text-dim)", textDecoration: "line-through" }}>
+              ₹{Number(product.mrp).toLocaleString("en-IN")}
+            </span>
+          )}
+        </div>
+
+        {/* CTA */}
         <button
           type="button"
-          onClick={handleAddToCart}
-          disabled={isOutOfStock}
-          className={`mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold ${
-            isOutOfStock
-              ? "cursor-not-allowed bg-slate-100 text-slate-400"
-              : inCart
-                ? "border border-brand-200 bg-brand-50 text-brand-800 hover:bg-brand-100"
-                : "bg-slate-950 text-white hover:bg-brand-800"
-          }`}
+          onClick={handleAdd}
+          disabled={isOOS}
+          style={{
+            width: "100%",
+            padding: "8px 12px",
+            borderRadius: 9,
+            fontSize: "0.82rem",
+            fontWeight: 600,
+            fontFamily: "Outfit, sans-serif",
+            display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
+            cursor: isOOS ? "not-allowed" : "pointer",
+            transition: "all 0.2s",
+            border: "1px solid",
+            ...(isOOS ? {
+              background: "var(--bg-muted)",
+              borderColor: "var(--border-subtle)",
+              color: "var(--text-dim)",
+            } : inCart ? {
+              background: "rgba(74,222,128,0.1)",
+              borderColor: "rgba(74,222,128,0.25)",
+              color: "var(--accent)",
+            } : {
+              background: "var(--accent-strong)",
+              borderColor: "rgba(74,222,128,0.3)",
+              color: "#ecfdf5",
+              boxShadow: "0 2px 10px rgba(21,128,61,0.35)",
+            }),
+          }}
         >
-          {isOutOfStock ? (
-            "Out of Stock"
-          ) : inCart ? (
-            <>
-              <CheckCircle className="h-4 w-4" />
-              In Cart
-            </>
-          ) : (
-            <>
-              <ShoppingCart className="h-4 w-4" />
-              Add to Cart
-            </>
-          )}
+          {isOOS ? "Out of Stock" : inCart ? <><Check size={14} /> In Cart</> : <><ShoppingCart size={14} /> Add to Cart</>}
         </button>
       </div>
     </Link>
